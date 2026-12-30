@@ -159,7 +159,7 @@ let pemindai=null,akhir='',dilihat=0,audio=null;
 function bunyi(){try{const o=audio.createOscillator();o.frequency.value=1200;o.connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}catch(e){}navigator.vibrate?.(80)}
 async function pindai(untukForm){if(pemindai)return;try{audio=audio||new AudioContext();audio.resume()}catch(e){}
  akhir='';$('kinfo').textContent='Arahkan kamera ke barcode';$('kamera').showModal();
- const h=pemindai={};try{h.s=new Html5Qrcode('video');await h.s.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:150}},kode=>{
+ const h=pemindai={};try{const F=window.Html5QrcodeSupportedFormats||{};h.s=new Html5Qrcode('video',{experimentalFeatures:{useBarCodeDetectorIfSupported:true},verbose:false,...(window.Html5QrcodeSupportedFormats&&{formatsToSupport:[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.QR_CODE]})});await h.s.start({facingMode:'environment'},{fps:15,qrbox:(w,h)=>({width:Math.floor(w*.9),height:Math.floor(h*.45)}),videoConstraints:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}}},kode=>{
    if(pemindai!==h||!$('kamera').open)return;const kini=Date.now(),sama=kode===akhir&&kini-dilihat<1500;akhir=kode;dilihat=kini;if(sama)return;bunyi();
    if(untukForm){$('form').elements.kode.value=kode;$('kamera').close();return}
    const p=produk.find(p=>p.kode&&String(p.kode).trim()===kode.trim());
