@@ -20,7 +20,7 @@ dialog{width:94%;max-width:420px;border:0;border-radius:12px;padding:10px}dialog
 <div id="status" class="card" hidden></div>
 <main>
 <section id="kasir" class="on">
- <input id="cari" placeholder="Cari nama / barcode..."><label class="card" style="display:block">📷 Foto barcode<input type="file" accept="image/*" capture="environment" id="scan"></label><div id="hasil"></div>
+ <input id="cari" placeholder="Cari nama / barcode..."><button id="live">📷 Scan barcode (kamera)</button><label class="card" style="display:block">Kamera tidak bisa? Foto barcode<input type="file" accept="image/*" capture="environment" id="scan"></label><div id="hasil"></div>
  <button class="alt" id="bebas">+ Barang di luar daftar</button>
  <div class="card"><b>Keranjang</b><div id="cart"></div></div>
  <div class="card">
@@ -36,7 +36,7 @@ dialog{width:94%;max-width:420px;border:0;border-radius:12px;padding:10px}dialog
 <section id="barang">
  <form class="card" id="form"><b id="ftitle">Tambah barang</b>
   <input name="nama" placeholder="Nama, mis. Resistor 1K 1/4W" required>
-  <input name="kode" placeholder="Kode / barcode (opsional)"><label>📷 Foto barcode barang<input type="file" accept="image/*" capture="environment" id="scan2"></label>
+  <input name="kode" placeholder="Kode / barcode (opsional)"><button type="button" id="live2" class="alt">📷 Scan barcode barang</button><label>📷 Foto barcode barang<input type="file" accept="image/*" capture="environment" id="scan2"></label>
   <input name="harga" type="number" inputmode="numeric" min="0" placeholder="Harga jual eceran" required>
   <input name="modal" type="number" inputmode="numeric" min="0" placeholder="Harga modal (untuk laporan laba)">
   <input name="grosir" type="number" inputmode="numeric" min="0" placeholder="Harga grosir (opsional)">
@@ -63,6 +63,7 @@ dialog{width:94%;max-width:420px;border:0;border-radius:12px;padding:10px}dialog
  <button id="unduh">Simpan PNG</button><button id="cetak" class="alt">Cetak langsung (RawBT)</button><button id="bagikan" class="alt">Bagikan</button>
  <button id="tutup" class="alt">Tutup</button></dialog>
 <div id="pembaca" hidden></div>
+<dialog id="kamera"><div id="video"></div><p id="kinfo"></p><button id="selesai">Selesai</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
 <dialog id="luar"><form id="fl"><b>Barang di luar daftar</b>
  <input name="nama" placeholder="Nama, mis. Kabel NYM 2x1,5" required>
@@ -154,6 +155,21 @@ for(const id of ['scan','scan2'])$(id).onchange=async e=>{const f=e.target.files
  pilihKode(kode)};
 function pilihKode(kode){const p=produk.find(p=>p.kode&&String(p.kode).trim()===kode.trim());
  if(p){tambah(p);$('cari').value='';hasil()}else pesan('Barcode '+kode+' belum terdaftar. Tambahkan di menu Barang.')}
+let pemindai=null,akhir='',dilihat=0,audio=null;
+function bunyi(){try{const o=audio.createOscillator();o.frequency.value=1200;o.connect(audio.destination);o.start();o.stop(audio.currentTime+.12)}catch(e){}navigator.vibrate?.(80)}
+async function pindai(untukForm){if(pemindai)return;try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+ akhir='';$('kinfo').textContent='Arahkan kamera ke barcode';$('kamera').showModal();
+ const h=pemindai={};try{h.s=new Html5Qrcode('video');await h.s.start({facingMode:'environment'},{fps:10,qrbox:{width:250,height:150}},kode=>{
+   if(pemindai!==h||!$('kamera').open)return;const kini=Date.now(),sama=kode===akhir&&kini-dilihat<1500;akhir=kode;dilihat=kini;if(sama)return;bunyi();
+   if(untukForm){$('form').elements.kode.value=kode;$('kamera').close();return}
+   const p=produk.find(p=>p.kode&&String(p.kode).trim()===kode.trim());
+   if(p){tambah(p);$('kinfo').textContent='✔ '+p.nama+' × '+cart.find(i=>i.id===p.id).qty}else $('kinfo').textContent='Barcode '+kode+' belum terdaftar'},()=>{});
+  h.jalan=true;if(!$('kamera').open)matikan(h)}
+ catch(e){if(pemindai===h)pemindai=null;$('kinfo').textContent='Kamera tidak bisa dibuka. Izinkan akses kamera, dan buka sekali dengan internet aktif.'}}
+async function matikan(h){try{await h.s.stop();h.s.clear()}catch(e){}if(pemindai===h)pemindai=null}
+$('kamera').onclose=()=>{const h=pemindai;if(h?.jalan){h.jalan=false;matikan(h)}};
+$('selesai').onclick=()=>$('kamera').close();
+$('live').onclick=()=>pindai(false);$('live2').onclick=()=>pindai(true);
 $('cari').onkeydown=e=>{if(e.key==='Enter'&&$('cari').value.trim()){e.preventDefault();pilihKode($('cari').value)}};
 $('tutup').onclick=()=>$('dlg').close();
 $('pas').onclick=()=>{$('bayar').value=sub()-diskon();hitung()};
